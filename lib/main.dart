@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const kPrimary = Color(0xFF3930C4);
-const kDefaultTitle = 'DNI oficial maqueta educativa';
+const kFixedTitle = 'SIN VALIDEZ LEGAL';
 const kDefaultName = 'Ejemplo maqueta';
 
 /// Los textos son libres; solo se usa el valor por defecto si quedan vacíos.
@@ -22,17 +22,14 @@ String formatNow(DateTime d) =>
     '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)} hs';
 
 class AppStore extends ChangeNotifier {
-  String title = kDefaultTitle;
   String name = kDefaultName;
   String? frontPath;
   String? backPath;
 
-  String get displayTitle => ensureMaqueta(title, kDefaultTitle);
   String get displayName => ensureMaqueta(name, kDefaultName);
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    title = p.getString('title') ?? kDefaultTitle;
     name = p.getString('name') ?? kDefaultName;
     frontPath = _existing(p.getString('front'));
     backPath = _existing(p.getString('back'));
@@ -42,17 +39,14 @@ class AppStore extends ChangeNotifier {
       (path != null && File(path).existsSync()) ? path : null;
 
   Future<void> save({
-    required String newTitle,
     required String newName,
     String? front,
     String? back,
   }) async {
-    title = newTitle;
     name = newName;
     frontPath = front;
     backPath = back;
     final p = await SharedPreferences.getInstance();
-    await p.setString('title', title);
     await p.setString('name', name);
     if (front == null) {
       await p.remove('front');
@@ -94,7 +88,7 @@ class MaquetaApp extends StatelessWidget {
   }
 }
 
-/// Credencial con marca de maqueta que siempre queda por encima de la foto.
+/// Credencial: la foto se muestra limpia, sin nada encima.
 class Credential extends StatelessWidget {
   final String? path;
   final Color base;
@@ -109,41 +103,6 @@ class Credential extends StatelessWidget {
         children: [
           Container(color: base),
           if (path != null) Image.file(File(path!), fit: BoxFit.cover),
-          IgnorePointer(
-            child: Center(
-              child: Transform.rotate(
-                angle: -0.31,
-                child: Text(
-                  '',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                    color: Colors.red.withAlpha(170),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              color: Colors.red.withAlpha(210),
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: const Text(
-                'MAQUETA EDUCATIVA · SIN VALIDEZ LEGAL',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -209,10 +168,14 @@ class _HomePageState extends State<HomePage> {
             ),
             titleSpacing: 0,
             title: Text(
-              store.displayTitle,
+              kFixedTitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
             ),
             actions: [
               IconButton(
@@ -316,21 +279,24 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const Divider(height: 1),
-                  Theme(
-                    data: Theme.of(context)
-                        .copyWith(dividerColor: Colors.transparent),
-                    child: const ExpansionTile(
-                      leading: Icon(Icons.qr_code_2, color: kPrimary, size: 30),
-                      title: Text(
-                        'Verifica código QR',
-                        style: TextStyle(fontSize: 18),
+                  InkWell(
+                    onTap: () {},
+                    child: const Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      child: Row(
+                        children: [
+                          Icon(Icons.qr_code_2, color: kPrimary, size: 30),
+                          SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              'Verifica código QR',
+                              style: TextStyle(fontSize: 18),
+                            ),
+                          ),
+                          Icon(Icons.keyboard_arrow_down),
+                        ],
                       ),
-                      childrenPadding: EdgeInsets.fromLTRB(18, 0, 18, 16),
-                      children: [
-                        Text(
-                          'Función simulada de la maqueta. No verifica identidades reales.',
-                        ),
-                      ],
                     ),
                   ),
                 ],
@@ -464,7 +430,6 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  late final TextEditingController _title;
   late final TextEditingController _name;
   String? _front;
   String? _back;
@@ -472,7 +437,6 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void initState() {
     super.initState();
-    _title = TextEditingController(text: widget.store.title);
     _name = TextEditingController(text: widget.store.name);
     _front = widget.store.frontPath;
     _back = widget.store.backPath;
@@ -480,7 +444,6 @@ class _AdminPageState extends State<AdminPage> {
 
   @override
   void dispose() {
-    _title.dispose();
     _name.dispose();
     super.dispose();
   }
@@ -500,7 +463,6 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _save() async {
     await widget.store.save(
-      newTitle: _title.text,
       newName: _name.text,
       front: _front,
       back: _back,
@@ -554,14 +516,6 @@ class _AdminPageState extends State<AdminPage> {
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
-            controller: _title,
-            decoration: const InputDecoration(
-              labelText: 'Título superior',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
             controller: _name,
             decoration: const InputDecoration(
               labelText: 'Texto en negrita de la tarjeta',
@@ -580,7 +534,7 @@ class _AdminPageState extends State<AdminPage> {
           }, () => setState(() => _back = null)),
           const SizedBox(height: 8),
           const Text(
-            'La marca "Maqueta educativa, sin validez legal" se muestra siempre que no haya foto.',
+            'El título "SIN VALIDEZ LEGAL" es fijo y no se puede cambiar.',
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 20),
