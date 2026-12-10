@@ -114,7 +114,7 @@ class Credential extends StatelessWidget {
               child: Transform.rotate(
                 angle: -0.31,
                 child: Text(
-                  'MAQUETA EDUCATIVA\nSIN VALIDEZ LEGAL',
+                  '',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
