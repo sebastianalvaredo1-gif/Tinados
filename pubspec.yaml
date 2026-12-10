@@ -1,0 +1,17 @@
+name: maqueta_dni
+description: Maqueta educativa de una credencial digital. Sin validez legal.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.0
+  image_picker: ^1.0.0
+  path_provider: ^2.1.0
+
+flutter:
+  uses-material-design: true
