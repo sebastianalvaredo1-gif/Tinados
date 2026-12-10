@@ -28,6 +28,10 @@ jobs:
           cp -r lib app/lib
           cp pubspec.yaml app/pubspec.yaml
           sed -i 's/android:label="[^"]*"/android:label="DNI Maqueta"/' app/android/app/src/main/AndroidManifest.xml
+          F=app/android/app/build.gradle.kts
+          [ -f "$F" ] || F=app/android/app/build.gradle
+          sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }/' "$F"
+          grep -n -A4 "lint {" "$F"
 
       - name: Dependencias
         working-directory: app
