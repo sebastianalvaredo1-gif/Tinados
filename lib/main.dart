@@ -580,7 +580,7 @@ class _AdminPageState extends State<AdminPage> {
           }, () => setState(() => _back = null)),
           const SizedBox(height: 8),
           const Text(
-            'La marca "Maqueta educativa, sin validez legal" se muestra siempre sobre las fotos.',
+            'La marca "Maqueta educativa, sin validez legal" se muestra siempre que no haya foto.',
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 20),
