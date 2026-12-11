@@ -21,6 +21,18 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Verificar que lib/main.dart tiene la versión nueva
+        run: |
+          grep -q "DetailPage" lib/main.dart || { echo "ERROR: lib/main.dart del repo NO tiene el código nuevo (falta DetailPage)"; exit 1; }
+          echo "OK: el repo tiene la pantalla de detalle"
+          git log -1 --format="Commit compilado: %h %s (%cd)"
+
+      - name: Mantener la misma firma entre compilaciones
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       - name: Generar proyecto Android y copiar el código
         run: |
           flutter create --platforms=android --project-name maqueta_dni --org com.maqueta.dni app
