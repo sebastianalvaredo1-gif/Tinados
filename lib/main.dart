@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const kPrimary = Color(0xFF3930C4);
-const kFixedTitle = 'SIN VALIDEZ LEGAL';
+const kFixedTitle = 'DNI Digital';
 const kDefaultName = 'Ejemplo maqueta';
 
 /// Los textos son libres; solo se usa el valor por defecto si quedan vacíos.
