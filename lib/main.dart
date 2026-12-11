@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 const kPrimary = Color(0xFF3930C4);
 const kFixedTitle = 'DNI Digital';
 const kDefaultName = 'Ejemplo maqueta';
+const kDefaultValue = 'Ejemplo';
+
+/// Campos de la pantalla de detalle: [clave, título].
+const kFields = <List<String>>[
+  ['dni', 'DNI'],
+  ['tramite', 'Número de trámite'],
+  ['emision', 'Fecha de emisión'],
+  ['vencimiento', 'Fecha de vencimiento'],
+  ['nombre', 'Nombre'],
+  ['apellido', 'Apellido'],
+  ['sexo', 'Sexo'],
+  ['nacimiento', 'Fecha de nacimiento'],
+  ['nacionalidad', 'Nacionalidad'],
+  ['lugar', 'Lugar de nacimiento'],
+  ['direccion', 'Dirección'],
+];
 
 /// Los textos son libres; solo se usa el valor por defecto si quedan vacíos.
 String ensureMaqueta(String text, String fallback) {
@@ -25,6 +42,15 @@ class AppStore extends ChangeNotifier {
   String name = kDefaultName;
   String? frontPath;
   String? backPath;
+  String? detailPhoto;
+  final Map<String, String> fields = {
+    for (final f in kFields) f[0]: kDefaultValue,
+  };
+
+  String field(String key) {
+    final v = (fields[key] ?? '').trim();
+    return v.isEmpty ? kDefaultValue : v;
+  }
 
   String get displayName => ensureMaqueta(name, kDefaultName);
 
@@ -33,6 +59,10 @@ class AppStore extends ChangeNotifier {
     name = p.getString('name') ?? kDefaultName;
     frontPath = _existing(p.getString('front'));
     backPath = _existing(p.getString('back'));
+    detailPhoto = _existing(p.getString('detail'));
+    for (final f in kFields) {
+      fields[f[0]] = p.getString('f_${f[0]}') ?? kDefaultValue;
+    }
   }
 
   String? _existing(String? path) =>
@@ -42,10 +72,16 @@ class AppStore extends ChangeNotifier {
     required String newName,
     String? front,
     String? back,
+    required Map<String, String> newFields,
+    String? detail,
   }) async {
     name = newName;
     frontPath = front;
     backPath = back;
+    detailPhoto = detail;
+    fields
+      ..clear()
+      ..addAll(newFields);
     final p = await SharedPreferences.getInstance();
     await p.setString('name', name);
     if (front == null) {
@@ -57,6 +93,14 @@ class AppStore extends ChangeNotifier {
       await p.remove('back');
     } else {
       await p.setString('back', back);
+    }
+    if (detail == null) {
+      await p.remove('detail');
+    } else {
+      await p.setString('detail', detail);
+    }
+    for (final f in kFields) {
+      await p.setString('f_${f[0]}', fields[f[0]] ?? kDefaultValue);
     }
     notifyListeners();
   }
@@ -267,7 +311,11 @@ class _HomePageState extends State<HomePage> {
                         _ActionButton(
                           icon: Icons.visibility_outlined,
                           label: 'Ver detalle',
-                          onTap: () {},
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DetailPage(store: store),
+                            ),
+                          ),
                         ),
                         const VerticalDivider(width: 1),
                         _ActionButton(
@@ -419,6 +467,176 @@ class _NavItem extends StatelessWidget {
   }
 }
 
+/// Código de barras decorativo de la maqueta: no codifica ningún dato
+/// y no se puede escanear.
+class _BarPainter extends CustomPainter {
+  const _BarPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.black;
+    final h = size.height;
+    // Patrón de inicio.
+    canvas.drawRect(Rect.fromLTWH(0, 0, 8, h), paint);
+    canvas.drawRect(Rect.fromLTWH(11, 0, 2, h), paint);
+    // Cuerpo: módulos decorativos con semilla fija.
+    final rnd = math.Random(7);
+    const rows = 12;
+    const cell = 2.0;
+    final cols = ((size.width - 40) / cell).floor();
+    final rh = h / rows;
+    for (var c = 0; c < cols; c++) {
+      for (var r = 0; r < rows; r++) {
+        if (rnd.nextBool()) {
+          canvas.drawRect(
+            Rect.fromLTWH(16 + c * cell, r * rh, cell, rh + 0.3),
+            paint,
+          );
+        }
+      }
+    }
+    // Patrón de cierre.
+    final x = size.width;
+    canvas.drawRect(Rect.fromLTWH(x - 14, 0, 2, h), paint);
+    canvas.drawRect(Rect.fromLTWH(x - 10, 0, 2, h), paint);
+    canvas.drawRect(Rect.fromLTWH(x - 5, 0, 1.5, h), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Pantalla de detalle: títulos fijos, valores editables desde el menú oculto.
+class DetailPage extends StatelessWidget {
+  final AppStore store;
+  const DetailPage({super.key, required this.store});
+
+  Widget _item(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 18, color: Color(0xFF6B6B6B)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pair(String k1, String l1, String k2, String l2) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _item(l1, store.field(k1))),
+        const SizedBox(width: 12),
+        Expanded(child: _item(l2, store.field(k2))),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = {for (final f in kFields) f[0]: f[1]};
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        titleSpacing: 0,
+        title: const Text(
+          kFixedTitle,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Card(
+            color: Colors.white,
+            elevation: 3,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 35),
+                SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: ClipOval(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(color: Colors.black),
+                        if (store.detailPhoto != null)
+                          Image.file(File(store.detailPhoto!),
+                              fit: BoxFit.cover),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 35),
+                const SizedBox(
+                  width: 158,
+                  height: 33,
+                  child: CustomPaint(painter: _BarPainter()),
+                ),
+                const SizedBox(height: 36),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(
+                    children: [
+                      _pair('dni', labels['dni']!, 'tramite',
+                          labels['tramite']!),
+                      _pair('emision', labels['emision']!, 'vencimiento',
+                          labels['vencimiento']!),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 36, 28, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final k in [
+                          'nombre',
+                          'apellido',
+                          'sexo',
+                          'nacimiento',
+                          'nacionalidad',
+                          'lugar',
+                          'direccion',
+                        ])
+                          _item(labels[k]!, store.field(k)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Menú oculto: se abre tocando 4 veces "Tina".
 class AdminPage extends StatefulWidget {
   final AppStore store;
@@ -432,10 +650,16 @@ class _AdminPageState extends State<AdminPage> {
   late final TextEditingController _name;
   String? _front;
   String? _back;
+  String? _detail;
+  final Map<String, TextEditingController> _fields = {};
 
   @override
   void initState() {
     super.initState();
+    for (final f in kFields) {
+      _fields[f[0]] = TextEditingController(text: widget.store.fields[f[0]]);
+    }
+    _detail = widget.store.detailPhoto;
     _name = TextEditingController(text: widget.store.name);
     _front = widget.store.frontPath;
     _back = widget.store.backPath;
@@ -444,6 +668,9 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void dispose() {
     _name.dispose();
+    for (final c in _fields.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -465,6 +692,8 @@ class _AdminPageState extends State<AdminPage> {
       newName: _name.text,
       front: _front,
       back: _back,
+      detail: _detail,
+      newFields: {for (final e in _fields.entries) e.key: e.value.text},
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -531,6 +760,63 @@ class _AdminPageState extends State<AdminPage> {
             final p = await _pick();
             if (p != null) setState(() => _back = p);
           }, () => setState(() => _back = null)),
+          const SizedBox(height: 28),
+          const Divider(),
+          const SizedBox(height: 12),
+          const Text(
+            'Pantalla "Ver detalle"',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              SizedBox(
+                width: 90,
+                height: 90,
+                child: ClipOval(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Container(color: Colors.black),
+                      if (_detail != null)
+                        Image.file(File(_detail!), fit: BoxFit.cover),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final p = await _pick();
+                        if (p != null) setState(() => _detail = p);
+                      },
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('Foto de perfil'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _detail = null),
+                      child: const Text('Restablecer'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          for (final f in kFields) ...[
+            TextField(
+              controller: _fields[f[0]],
+              decoration: InputDecoration(
+                labelText: f[1],
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           const SizedBox(height: 8),
           const Text(
             'El título "SIN VALIDEZ LEGAL" es fijo y no se puede cambiar.',
