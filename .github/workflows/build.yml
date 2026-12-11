@@ -21,10 +21,18 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Verificar que lib/main.dart tiene la versión nueva
+      - name: Ubicar el main.dart nuevo
         run: |
-          grep -q "DetailPage" lib/main.dart || { echo "ERROR: lib/main.dart del repo NO tiene el código nuevo (falta DetailPage)"; exit 1; }
-          echo "OK: el repo tiene la pantalla de detalle"
+          echo "Archivos .dart que hay en el repo:"
+          find . -name "*.dart" -not -path "./.git/*"
+          SRC=$(grep -rl "DetailPage" --include="*.dart" . | head -n 1 || true)
+          if [ -z "$SRC" ]; then
+            echo "ERROR: ningun archivo .dart del repo tiene el codigo nuevo (falta DetailPage)"
+            exit 1
+          fi
+          echo "Usando: $SRC"
+          mkdir -p lib
+          if [ "$SRC" != "./lib/main.dart" ]; then cp "$SRC" lib/main.dart; fi
           git log -1 --format="Commit compilado: %h %s (%cd)"
 
       - name: Mantener la misma firma entre compilaciones
