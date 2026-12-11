@@ -279,24 +279,23 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const Divider(height: 1),
-                  InkWell(
-                    onTap: () {},
-                    child: const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      child: Row(
-                        children: [
-                          Icon(Icons.qr_code_2, color: kPrimary, size: 30),
-                          SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              'Verifica código QR',
-                              style: TextStyle(fontSize: 18),
-                            ),
-                          ),
-                          Icon(Icons.keyboard_arrow_down),
-                        ],
+                  Theme(
+                    data: Theme.of(context)
+                        .copyWith(dividerColor: Colors.transparent),
+                    child: const ExpansionTile(
+                      leading: Icon(Icons.qr_code_2, color: kPrimary, size: 30),
+                      title: Text(
+                        'Verifica código QR',
+                        style: TextStyle(fontSize: 18),
                       ),
+                      childrenPadding: EdgeInsets.fromLTRB(18, 0, 18, 16),
+                      expandedAlignment: Alignment.centerLeft,
+                      children: [
+                        Text(
+                          'Código QR no disponible en este momento, los servidores están en mantenimiento',
+                          style: TextStyle(fontSize: 15),
+                        ),
+                      ],
                     ),
                   ),
                 ],
