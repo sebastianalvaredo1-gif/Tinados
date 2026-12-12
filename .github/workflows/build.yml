@@ -21,18 +21,29 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Ubicar el main.dart nuevo
+      - name: Verificar lib/main.dart
         run: |
           echo "Archivos .dart que hay en el repo:"
           find . -name "*.dart" -not -path "./.git/*"
-          SRC=$(grep -rl "DetailPage" --include="*.dart" . | head -n 1 || true)
-          if [ -z "$SRC" ]; then
-            echo "ERROR: ningun archivo .dart del repo tiene el codigo nuevo (falta DetailPage)"
+          if [ ! -f lib/main.dart ]; then
+            echo "ERROR: no existe lib/main.dart"
             exit 1
           fi
-          echo "Usando: $SRC"
-          mkdir -p lib
-          if [ "$SRC" != "./lib/main.dart" ]; then cp "$SRC" lib/main.dart; fi
+          echo "lib/main.dart tiene $(wc -l < lib/main.dart) lineas (el correcto tiene 1830)"
+          MISSING=""
+          for A in "class AppStore" "String formatNow" "class MaquetaApp" "class StartPage" "class DocumentsPage" "class HomePage" "class DetailPage" "class DriverLicensePage" "class AdminPage" "class _AdminPageState"; do
+            grep -q "$A" lib/main.dart || MISSING="$MISSING | $A"
+          done
+          if grep -q "^part " lib/main.dart; then
+            MISSING="$MISSING | (tiene lineas part: es la version dividida)"
+          fi
+          if [ -n "$MISSING" ]; then
+            echo "ERROR: lib/main.dart esta incompleto o es una version vieja. Le falta: $MISSING"
+            echo "Primeras lineas del archivo:"
+            head -n 12 lib/main.dart
+            exit 1
+          fi
+          echo "OK: main.dart completo"
           git log -1 --format="Commit compilado: %h %s (%cd)"
 
       - name: Mantener la misma firma entre compilaciones
@@ -53,6 +64,20 @@ jobs:
           sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }/' "$F"
           grep -n -A4 "lint {" "$F"
 
+      - name: Tipografia Barlow
+        run: |
+          mkdir -p app/assets/fonts
+          OK=1
+          for W in Regular Medium SemiBold Bold; do
+            curl -fsSL --retry 3 -o "app/assets/fonts/Barlow-$W.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-$W.ttf" || OK=0
+          done
+          if [ "$OK" = "1" ]; then
+            printf '\n  fonts:\n    - family: Barlow\n      fonts:\n        - asset: assets/fonts/Barlow-Regular.ttf\n        - asset: assets/fonts/Barlow-Medium.ttf\n          weight: 500\n        - asset: assets/fonts/Barlow-SemiBold.ttf\n          weight: 600\n        - asset: assets/fonts/Barlow-Bold.ttf\n          weight: 700\n' >> app/pubspec.yaml
+            echo "Barlow instalada"
+          else
+            echo "No se pudo bajar Barlow: se usa la tipografia por defecto"
+          fi
+
       - name: Dependencias
         working-directory: app
         run: flutter pub get
@@ -66,3 +91,4 @@ jobs:
         with:
           name: maqueta-dni-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
+
