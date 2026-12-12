@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const kPrimary = Color(0xFF3930C4);
 const kFont = 'Barlow';
-const kFixedTitle = 'DNI digital';
+const kFixedTitle = 'SIN VALIDEZ LEGAL';
 const kDefaultName = 'Ejemplo maqueta';
 const kDefaultValue = 'Ejemplo';
 const kDefaultDocLabel = 'Maqueta';
